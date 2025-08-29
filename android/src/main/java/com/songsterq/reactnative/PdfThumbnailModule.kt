@@ -85,36 +85,51 @@ class PdfThumbnailModule(reactContext: ReactApplicationContext) : ReactContextBa
     return null
   }
 
-  private fun renderPage(pdfRenderer: PdfRenderer, page: Int, filePath: String, quality: Int): WritableNativeMap {
+  private fun renderPage(
+    pdfRenderer: PdfRenderer,
+    page: Int,
+    filePath: String,
+    quality: Int
+  ): WritableNativeMap {
     val currentPage = pdfRenderer.openPage(page)
     val width = currentPage.width
     val height = currentPage.height
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    currentPage.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-    currentPage.close()
-
-    // Some bitmaps have transparent background which results in a black thumbnail. Add a white background.
-    val bitmapWhiteBG = Bitmap.createBitmap(bitmap.width, bitmap.height, bitmap.config)
+  
+    // Ana bitmap her zaman ARGB_8888
+    val baseBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    try {
+      currentPage.render(baseBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+    } finally {
+      currentPage.close()
+    }
+  
+    // Bazı PDF'ler transparan zeminle gelir; beyaz arkaplan at
+    val cfg: Bitmap.Config = baseBitmap.config ?: Bitmap.Config.ARGB_8888
+    val bitmapWhiteBG = Bitmap.createBitmap(baseBitmap.width, baseBitmap.height, cfg)
     bitmapWhiteBG.eraseColor(Color.WHITE)
+  
     val canvas = Canvas(bitmapWhiteBG)
-    canvas.drawBitmap(bitmap, 0f, 0f, null)
-    bitmap.recycle()
-
+    canvas.drawBitmap(baseBitmap, 0f, 0f, null)
+    baseBitmap.recycle()
+  
     val outputFile = File.createTempFile(getOutputFilePrefix(filePath, page), ".jpg", reactApplicationContext.cacheDir)
     if (outputFile.exists()) {
       outputFile.delete()
     }
-    val out = FileOutputStream(outputFile)
-    bitmapWhiteBG.compress(Bitmap.CompressFormat.JPEG, quality, out)
+  
+    FileOutputStream(outputFile).use { out ->
+      // quality 0–100 aralığında olmalı; dışarıdan gelen değeri clamp etmek istersen:
+      val q = quality.coerceIn(0, 100)
+      bitmapWhiteBG.compress(Bitmap.CompressFormat.JPEG, q, out)
+      out.flush()
+    }
     bitmapWhiteBG.recycle()
-    out.flush()
-    out.close()
-
-    val map = WritableNativeMap()
-    map.putString("uri", Uri.fromFile(outputFile).toString())
-    map.putInt("width", width)
-    map.putInt("height", height)
-    return map
+  
+    return WritableNativeMap().apply {
+      putString("uri", Uri.fromFile(outputFile).toString())
+      putInt("width", width)
+      putInt("height", height)
+    }
   }
 
   private fun getOutputFilePrefix(filePath: String, page: Int): String {
