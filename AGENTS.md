@@ -17,15 +17,18 @@ to that branch via a git URL.
 - **One branch per patched package**, named:
 
   ```
-  <short-name>/<upstream-version>
+  <package-name>/<upstream-version>
   ```
 
-  - `<short-name>`: readable short package name, drop the `react-native`/scope
-    prefix (e.g. `rn-masked-view`, `rn-context-menu-view`).
+  - `<package-name>`: the package's npm name exactly as it appears in the
+    `name` field of `package.json` (e.g. `react-native-camera`). For scoped
+    packages like `@react-native-masked-view/masked-view`, drop the `@scope/`
+    prefix and use the bare name (e.g. `masked-view`) so the branch name has a
+    single `/`.
   - `<upstream-version>`: the upstream release the patch is based on. It must
     match the `version` field in the package's `package.json`.
-  - A new upstream version = a **new branch** (e.g. `rn-masked-view/0.4.0`), not
-    new commits on the old version branch.
+  - A new upstream version = a **new branch** (e.g.
+    `react-native-camera/4.3.0`), not new commits on the old version branch.
 
 Each package branch contains the full patched source of that library (unrelated
 history to `master` and to other package branches).
@@ -55,7 +58,7 @@ track `origin` so `git push` sends patch commits back to mobile-patches.
 In the monorepo `package.json`:
 
 ```jsonc
-"react-native-context-menu-view": "https://github.com/jotform/mobile-patches.git#rn-context-menu-view/1.19.0"
+"react-native-context-menu-view": "https://github.com/jotform/mobile-patches.git#react-native-context-menu-view/1.19.0"
 ```
 
 The branch name encodes the version, so it is obvious which patched build is in
@@ -74,7 +77,7 @@ git fetch fork
 git show fork/<fork-branch>:package.json | grep '"version"'
 
 # 3. create the version branch from the fork content
-git checkout -b <short-name>/<version> fork/<fork-branch>
+git checkout -b <package-name>/<version> fork/<fork-branch>
 
 # 4. wire the ORIGINAL repo as upstream (read it from package.json "repository")
 git remote add upstream <original-repo-url>
@@ -83,16 +86,16 @@ git describe --tags   # sanity-check: should be v<version>-N-g... (N = patch cou
 
 # 5. publish the branch — DEVELOPER ONLY, after manual testing.
 #    The agent stops before this; a human runs the push.
-git push -u origin <short-name>/<version>
+git push -u origin <package-name>/<version>
 
 # 6. update the monorepo package.json to point at
-#    https://github.com/jotform/mobile-patches.git#<short-name>/<version>
+#    https://github.com/jotform/mobile-patches.git#<package-name>/<version>
 ```
 
 ### Pull new upstream commits onto an existing version
 
 ```bash
-git checkout <short-name>/<version>
+git checkout <package-name>/<version>
 git fetch upstream
 git merge upstream/<tag-or-branch>   # resolve conflicts, keep our patches
 git push                             # DEVELOPER ONLY, after manual testing
@@ -100,7 +103,7 @@ git push                             # DEVELOPER ONLY, after manual testing
 
 ### Bump to a new upstream version
 
-Create a fresh branch (`<short-name>/<new-version>`), bring in the new upstream
+Create a fresh branch (`<package-name>/<new-version>`), bring in the new upstream
 source, re-apply the patches, push, then update the monorepo reference.
 
 ## Rules for agents
